@@ -16,7 +16,7 @@ import { TextInput } from '@ui/fields/TextInput';
 import Select from '@ui/fields/Select';
 import ConfirmDialog from '@ui/feedback/ConfirmDialog';
 import ContextMenu, { type MenuAnchor } from '@ui/menus/ContextMenu';
-import { Check, ChevronDown, Ellipsis, Plus, Search, Settings, X, iconSizes } from '@ui/icons';
+import { ChevronDown, Ellipsis, Plus, Search, Settings, X, iconSizes } from '@ui/icons';
 import { capabilityLabel, detectCapabilities, type ModelCapability } from '@features/agent/model/capabilities';
 import { modelHue, modelMark } from '@features/agent/components/modelIcon';
 import { ModelCapabilityBadge } from '@features/agent/components/ModelCapabilityBadge';
@@ -80,7 +80,21 @@ function ModelRow({
       data-testid="model-row"
       data-model-id={model.id}
       data-active={active || undefined}
-      aria-current={active ? 'true' : undefined}>
+      aria-current={active ? 'true' : undefined}
+      onClick={(event) => {
+        if (!active && event.target instanceof Element && !event.target.closest('button, input, [role="menu"], [role="dialog"]'))
+          onSetCurrent();
+      }}>
+      <input
+        type="radio"
+        className="settings-model-radio"
+        name="active-model-profile"
+        checked={active}
+        data-testid={active ? 'model-current' : 'model-select'}
+        aria-label={`${t('Select model')}: ${name}`}
+        data-tip={active ? t('Current') : t('Set as current')}
+        onChange={onSetCurrent}
+      />
       <span className="settings-model-mark" style={{ color: modelHue(model.provider, model.model, model.baseUrl) }}>
         <Mark size={iconSizes.row} aria-hidden="true" />
       </span>
@@ -89,12 +103,6 @@ function ModelRow({
           <span data-testid="model-name" className="settings-model-name">
             {name}
           </span>
-          {active && (
-            <span className="settings-model-current" data-testid="model-current">
-              <Check size={12} aria-hidden="true" />
-              {t('Current')}
-            </span>
-          )}
         </span>
         {showIdentifier && (
           <span
@@ -205,10 +213,6 @@ export default function ProviderModelList({ row, toast }: { row: ProviderRow<Mod
   };
 
   const requestRemove = (model: ModelProfile) => {
-    if (models.length <= 1) {
-      toast(t('Keep at least one model'), 'info');
-      return;
-    }
     setConfirmRemove(model);
   };
   const removeConfirmed = () => {

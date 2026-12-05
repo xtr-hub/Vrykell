@@ -5719,14 +5719,6 @@ button.provider-option-add:hover {
 .settings-model-row:hover {
   background: var(--hover);
 }
-/* The active model keeps a quiet left rail and a tinted surface, so it reads without colour alone. */
-.settings-model-row[data-active] {
-  background: color-mix(in srgb, var(--primary-action) 7%, var(--chrome-field));
-  box-shadow: inset 2px 0 0 var(--primary-action);
-}
-.settings-model-row[data-active]:hover {
-  background: color-mix(in srgb, var(--primary-action) 10%, var(--chrome-field));
-}
 .settings-model-row + .settings-model-row {
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
@@ -5739,9 +5731,6 @@ button.provider-option-add:hover {
   flex-shrink: 0;
   border-radius: var(--radius-inner);
   background: var(--block);
-}
-.settings-model-row[data-active] .settings-model-mark {
-  background: var(--hover);
 }
 .settings-model-identity {
   display: flex;
@@ -5764,23 +5753,17 @@ button.provider-option-add:hover {
   font-weight: var(--fw-semibold);
   color: var(--text-primary);
 }
-/* The active badge supplies a text and icon cue in addition to the row rail and tinted surface. */
-.settings-model-current {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--primary-action) 12%, transparent);
-  color: var(--text-primary);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-medium);
-  line-height: 1.4;
+.settings-model-radio {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  accent-color: var(--primary-action);
+  cursor: pointer;
 }
-.settings-model-current > svg {
-  flex-shrink: 0;
-  color: var(--primary-action);
+.settings-model-radio:focus-visible {
+  outline: 1px solid var(--border-strong);
+  outline-offset: 3px;
 }
 /* The identifier is reference text: monospace, quiet and truncated with its full value in the hint. */
 .settings-model-id {
@@ -5944,14 +5927,20 @@ button.provider-option-add:hover {
 }
 /* Capability marks share the same supported state in model lists and pickers. */
 .model-capability-mark {
+  --model-capability-color: var(--group-blue);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  width: 26px;
   height: 20px;
   flex-shrink: 0;
-  color: var(--icon-color);
+  border-radius: 999px;
+  color: var(--model-capability-color);
+  background: color-mix(in srgb, var(--model-capability-color) 12%, transparent);
 }
+.model-capability-mark[data-capability='vision'] { --model-capability-color: var(--group-green); }
+.model-capability-mark[data-capability='reasoning'] { --model-capability-color: var(--group-violet); }
+.model-capability-mark[data-capability='tools'] { --model-capability-color: var(--group-orange); }
 .model-dialog-form {
   display: flex;
   flex-direction: column;

@@ -1,12 +1,12 @@
-import { EyeSmall, LightbulbSmall, SearchSmall, WrenchSmall, iconSizes, type AppIcon } from '@ui/icons';
+import { Eye, BrainCircuit, Globe, WrenchSmall, iconSizes, type AppIcon } from '@ui/icons';
 import { t } from '@i18n';
 import { capabilityLabel, type ModelCapability } from '../model/capabilities';
 
 export const MODEL_CAPABILITY_ICONS: Record<ModelCapability, AppIcon> = {
-  vision: EyeSmall,
-  reasoning: LightbulbSmall,
+  vision: Eye,
+  reasoning: BrainCircuit,
   tools: WrenchSmall,
-  search: SearchSmall,
+  search: Globe,
 };
 
 export function ModelCapabilityBadge({ capability, supported }: { capability: ModelCapability; supported: boolean }) {

@@ -84,6 +84,7 @@ describe('ai mirror helpers (new)', () => {
       baseUrl: 'https://api.openai.com/v1',
       models: [],
       activeModel: '',
+      model: 'configured-model',
     });
     expect(isApiKeyConfigured()).toBe(true);
     useAiConfigStore.setState({ providerKeys: ['anthropic|https://api.anthropic.com/v1'], provider: 'anthropic', baseUrl: '' });
@@ -98,10 +99,17 @@ describe('ai mirror helpers (new)', () => {
     expect(getAiBaseUrl()).toBe('u3');
   });
 
-  it('getModel / getAiBaseUrl fall back to defaults when empty', () => {
+  it('keeps an empty model while retaining the endpoint fallback', () => {
     useAiConfigStore.setState({ model: '', baseUrl: '' });
-    expect(getModel()).toBe('gpt-4o-mini');
+    expect(getModel()).toBe('');
     expect(getAiBaseUrl()).toBe('https://api.openai.com/v1');
+  });
+
+  it('does not treat retained credentials as a configured model', () => {
+    useAiConfigStore.setState({ models: [], activeModel: '', model: '', provider: 'openai-compatible',
+      baseUrl: 'https://api.openai.com/v1', providerKeys: ['openai-compatible|https://api.openai.com/v1'] });
+    expect(activeModelProfile().id).toBe('');
+    expect(isApiKeyConfigured()).toBe(false);
   });
 
   it('activeModelProfile: takes the first entry when the list has no match', () => {
@@ -119,6 +127,7 @@ describe('ai mirror helpers (new)', () => {
       baseUrl: '',
       models: [],
       activeModel: '',
+      model: 'configured-model',
     });
     expect(isApiKeyConfigured()).toBe(true);
     useAiConfigStore.setState({ providerKeys: [] });
@@ -199,7 +208,8 @@ describe('ai mirror helpers (new)', () => {
     const s2 = useAiConfigStore.getState();
     expect(s2.models).toEqual([]);
     expect(s2.provider).toBe('openai-compatible');
-    expect(s2.model).toBe('gpt-4o-mini');
+    expect(s2.model).toBe('');
+    expect(s2.activeModel).toBe('');
   });
 
   it('setActiveModel: switches the effective model, falls back to defaults on a miss', async () => {

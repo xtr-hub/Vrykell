@@ -112,14 +112,10 @@ export function AiModelPage() {
     });
   };
 
-  /** Deleting a provider removes its rows, so it asks first; the list never becomes empty. */
+  /** Deleting a provider confirms removal of its model rows. */
   const requestRemoveProvider = (rowId: string) => {
     const row = rows.find((entry) => entry.id === rowId);
     if (!row) return;
-    if (models.length - row.models.length <= 0) {
-      toast(t('Keep at least one model'), 'info');
-      return;
-    }
     setConfirmProvider(row);
   };
   const removeProviderConfirmed = () => {

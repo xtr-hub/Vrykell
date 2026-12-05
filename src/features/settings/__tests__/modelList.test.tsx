@@ -3,7 +3,7 @@
  * setting the current model, and where each action lives.
  *
  * The list is the surface the settings page shows for one provider, so these tests pin the parts
- * a redesign could quietly break: the row hierarchy (name over identifier), the active badge, the
+ * a redesign could quietly break: the row hierarchy (name over identifier), the active selection, the
  * row menu order, and the delete confirmation.
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -39,6 +39,18 @@ afterEach(() => {
 });
 
 describe('model list', () => {
+  it('selects the model from its row and keeps row actions independent', async () => {
+    render(<ProviderModelList row={row} toast={() => {}} />);
+    const second = screen.getAllByTestId('model-row')[1]!;
+    fireEvent.click(within(second).getByTestId('model-actions'));
+    expect(useAiConfigStore.getState().activeModel).toBe('m1');
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.click(screen.getByText('Reasoner'));
+    await waitFor(() => expect(screen.getByRole('radio', { name: '选择模型: Reasoner' })).toBeChecked());
+    expect(screen.getByRole('radio', { name: '选择模型: Chat model' })).not.toBeChecked();
+    expect(useAiConfigStore.getState().activeModel).toBe('m2');
+  });
+
   it('leads with the name and keeps the model id as quiet reference text', () => {
     render(<ProviderModelList row={row} toast={() => {}} />);
     const rowElement = screen.getAllByTestId('model-row')[0]!;
@@ -46,7 +58,7 @@ describe('model list', () => {
     expect(within(rowElement).getByTestId('model-id')).toHaveTextContent('gpt-4o');
     expect(rowElement).toHaveAttribute('data-active', 'true');
     expect(rowElement).toHaveAttribute('aria-current', 'true');
-    expect(within(rowElement).getByTestId('model-current')).toHaveTextContent('当前');
+    expect(within(rowElement).getByRole('radio', { name: '选择模型: Chat model' })).toBeChecked();
     expect(within(rowElement).getByRole('button', { name: 'Chat model的模型操作' })).toBeVisible();
     const inactiveRow = screen.getAllByTestId('model-row')[1]!;
     expect(inactiveRow).not.toHaveAttribute('data-active');
@@ -146,7 +158,7 @@ describe('model list', () => {
     expect(within(menu).getByText('删除模型')).toBeVisible();
   });
 
-  it('confirms before deleting and refuses to remove the last model', async () => {
+  it('confirms removal of the last model and persists an empty list', async () => {
     const toast = vi.fn();
     render(<ProviderModelList row={row} toast={toast} />);
     fireEvent.click(within(screen.getAllByTestId('model-row')[0]!).getByTestId('model-actions'));
@@ -155,14 +167,16 @@ describe('model list', () => {
     fireEvent.click(within(confirm).getByTestId('confirm-ok'));
     await waitFor(() => expect(useAiConfigStore.getState().models).toHaveLength(2));
 
-    // A single remaining model produces a message, never a confirmation.
+    // Removing the last profile keeps the same confirmation and persistence path.
     useAiConfigStore.setState({ models: [row.models[0]!], activeModel: 'm1' });
     render(<ProviderModelList row={{ ...row, models: [row.models[0]!] }} toast={toast} />);
     const onlyRow = screen.getAllByTestId('model-row');
     fireEvent.click(within(onlyRow[onlyRow.length - 1]!).getByTestId('model-actions'));
     fireEvent.click(within(screen.getByRole('menu')).getByText('删除模型'));
-    expect(toast).toHaveBeenCalledWith('至少保留一个模型', 'info');
-    expect(screen.queryByTestId('confirm-dialog')).toBeNull();
+    fireEvent.click(within(await screen.findByTestId('confirm-dialog')).getByTestId('confirm-ok'));
+    await waitFor(() => expect(useAiConfigStore.getState().models).toEqual([]));
+    expect(useAiConfigStore.getState()).toMatchObject({ activeModel: '', model: '' });
+    expect(toast).not.toHaveBeenCalledWith('至少保留一个模型', 'info');
   });
 
   it('keeps the list and its sync action available at every state', () => {

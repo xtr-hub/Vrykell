@@ -8,7 +8,6 @@ import type { ProviderKind } from '@features/agent/services/provider';
 import { providerId } from '@features/agent/services/provider';
 
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-const DEFAULT_MODEL = 'gpt-4o-mini';
 /** Where the model page remembers the last provider row the user picked. */
 const PROVIDER_SELECTION_KEY = 'vrykell-ai-provider';
 
@@ -52,7 +51,7 @@ interface AiConfigState {
 
 export const useAiConfigStore = create<AiConfigState>(() => ({
   baseUrl: DEFAULT_BASE_URL,
-  model: DEFAULT_MODEL,
+  model: '',
   provider: 'openai-compatible',
   providerKeys: [],
   hasTavilyKey: false,
@@ -68,8 +67,8 @@ export function activeModelProfile(): ModelProfile {
   return (
     s.models.find((m) => m.id === s.activeModel) ??
     s.models[0] ?? {
-      id: 'default',
-      name: t('Default model'),
+      id: s.model ? 'legacy' : '',
+      name: s.model || t('Model'),
       provider: s.provider,
       baseUrl: s.baseUrl,
       model: s.model,
@@ -81,11 +80,11 @@ export function activeModelProfile(): ModelProfile {
 export function isApiKeyConfigured(): boolean {
   const s = useAiConfigStore.getState();
   const active = activeModelProfile();
-  return s.providerKeys.includes(providerId(active.provider, active.baseUrl));
+  return !!active.model.trim() && s.providerKeys.includes(providerId(active.provider, active.baseUrl));
 }
 
 export function getModel(): string {
-  return useAiConfigStore.getState().model || DEFAULT_MODEL;
+  return useAiConfigStore.getState().model;
 }
 
 export function getAiBaseUrl(): string {
@@ -160,10 +159,10 @@ export async function setAiModels(models: ModelProfile[], activeModel: string): 
   const active = models.find((m) => m.id === activeModel) ?? models[0];
   useAiConfigStore.setState({
     models,
-    activeModel,
+    activeModel: active?.id ?? '',
     provider: active?.provider ?? 'openai-compatible',
     baseUrl: active?.baseUrl ?? DEFAULT_BASE_URL,
-    model: active?.model ?? DEFAULT_MODEL,
+    model: active?.model ?? '',
   });
 }
 
@@ -173,10 +172,10 @@ export async function setActiveModel(id: string): Promise<void> {
   const s = useAiConfigStore.getState();
   const active = s.models.find((m) => m.id === id) ?? s.models[0];
   useAiConfigStore.setState({
-    activeModel: id,
+    activeModel: active?.id ?? '',
     provider: active?.provider ?? 'openai-compatible',
     baseUrl: active?.baseUrl ?? DEFAULT_BASE_URL,
-    model: active?.model ?? DEFAULT_MODEL,
+    model: active?.model ?? '',
   });
 }
 

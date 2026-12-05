@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Model configuration page', () => {
-  test('supported capabilities read as neutral line icons in both themes', async ({ page }, testInfo) => {
+  test('supported capabilities retain distinct colors in both themes', async ({ page }, testInfo) => {
     await page.evaluate(async () => {
       const { setAiModels, useAiConfigStore } =
         (await import('/src/features/agent/stores/aiConfig.ts')) as typeof import('../src/features/agent/stores/aiConfig');
@@ -37,10 +37,10 @@ test.describe('Model configuration page', () => {
           return { foreground: style.color, background: style.backgroundColor, radius: style.borderRadius };
         }),
       );
-      expect(new Set(colors.map((color) => color.foreground)).size).toBe(1);
+      expect(new Set(colors.map((color) => color.foreground)).size).toBe(4);
       for (const color of colors) {
-        expect(color.background).toBe('rgba(0, 0, 0, 0)');
-        expect(color.radius).toBe('0px');
+        expect(color.background).not.toBe('rgba(0, 0, 0, 0)');
+        expect(color.radius).toBe('999px');
       }
       await page
         .locator('.settings-model-group')
@@ -149,7 +149,7 @@ test.describe('Model configuration page', () => {
     await expect(page.getByTestId('key-dialog')).toHaveCount(0);
   });
 
-  test('⋯ delete provider: confirm first, remove its model rows and refuse when only one is left', async ({ page }) => {
+  test('deleting the last provider persists an empty model configuration', async ({ page }) => {
     const switcher = page.getByTestId('provider-switch');
     await page.locator('.settings-content').getByLabel('更多操作').click();
     await page.getByRole('menu').getByText('删除服务商').click();
@@ -158,11 +158,18 @@ test.describe('Model configuration page', () => {
     const setModels = await aiModelCalls(page);
     const last = setModels.filter((call) => call.kind === 'set_models').pop();
     expect(last?.models).toHaveLength(1);
-    // Guard: the last provider cannot be deleted (no confirmation appears)
     await page.locator('.settings-content').getByLabel('更多操作').click();
     await page.getByRole('menu').getByText('删除服务商').click();
-    await expect(page.getByText('至少保留一个模型')).toBeVisible();
-    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+    await page.getByTestId('confirm-ok').click();
+    await expect(page.getByTestId('model-row')).toHaveCount(0);
+    await page.evaluate(async () => {
+      const { refreshAiConfig } = await import('/src/features/agent/stores/aiConfig.ts');
+      await refreshAiConfig();
+    });
+    await expect(page.getByTestId('model-row')).toHaveCount(0);
+    const empty = (await aiModelCalls(page)).filter((call) => call.kind === 'set_models').pop();
+    expect(empty?.models).toEqual([]);
+    expect(empty?.active).toBe('');
   });
 
   test('API key: stored per provider, masked display, reveal/copy/clear and restore after saving', async ({ page }) => {
@@ -235,11 +242,10 @@ test.describe('Model configuration page', () => {
     await expect(localRow.locator('[data-testid^="model-cap-"]')).toHaveCount(1);
     await expect(localRow.getByTestId('model-cap-tools')).toHaveAttribute('data-supported', 'true');
     await expect(localRow.getByTestId('model-cap-vision')).toHaveCount(0);
-    await expect(localRow.getByTestId('model-cap-tools')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(localRow.getByTestId('model-id')).toHaveText('qwen2.5');
-    // The active row combines its rail and tinted surface with an explicit current badge.
+    // The selected radio identifies the active model without tinting the row.
     await expect(localRow).toHaveAttribute('data-active', 'true');
-    await expect(localRow.getByTestId('model-current')).toHaveText('当前');
+    await expect(localRow.getByRole('radio')).toBeChecked();
     // The capability column sits left of the row actions so the trailing buttons stay grouped.
     const capabilities = (await localRow.locator('[data-testid^="model-cap-"]').last().boundingBox())!;
     const settings = (await localRow.getByTestId('model-settings').boundingBox())!;
@@ -276,11 +282,9 @@ test.describe('Model configuration page', () => {
     // A second model is not current: the row menu offers the switch, and the state moves once.
     const addedRow = page.getByTestId('model-row').nth(1);
     await expect(addedRow).not.toHaveAttribute('data-active');
-    await addedRow.getByTestId('model-actions').click();
-    const rowMenu = page.getByRole('menu');
-    await expect(rowMenu.getByText('设为当前')).toBeVisible();
-    await rowMenu.getByText('设为当前').click();
+    await addedRow.getByRole('radio').check();
     await expect(addedRow).toHaveAttribute('data-active', 'true');
+    await expect(addedRow.getByRole('radio')).toBeChecked();
     await expect(mainRow).not.toHaveAttribute('data-active');
     const activeCalls = await aiModelCalls(page);
     expect(activeCalls.some((c) => c.kind === 'set_active')).toBe(true);

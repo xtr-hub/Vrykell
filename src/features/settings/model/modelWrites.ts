@@ -21,7 +21,7 @@ export function commitModels(
   const write = modelWrites.then(() => {
     const current = useAiConfigStore.getState();
     const next = transform(current.models);
-    const active = next.some((model) => model.id === current.activeModel) ? current.activeModel : (activeFallback?.(next) ?? next[0]!.id);
+    const active = next.some((model) => model.id === current.activeModel) ? current.activeModel : (activeFallback?.(next) ?? next[0]?.id ?? '');
     return setAiModels(next, active);
   });
   modelWrites = write.catch(() => {});

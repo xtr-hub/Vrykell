@@ -16,7 +16,6 @@ use tauri::{AppHandle, Emitter, State};
 use tauri::ipc::Channel;
 
 const DEFAULT_BASE_URL: &str = "https://api.openai.com/v1";
-const DEFAULT_MODEL: &str = "gpt-4o-mini";
 const DEFAULT_PROVIDER: &str = "openai-compatible";
 
 /// Global AI configuration (provider / per-provider keys / base_url / model), guarded by a Mutex
@@ -153,7 +152,7 @@ fn default_base_url() -> String {
     DEFAULT_BASE_URL.to_string()
 }
 fn default_model() -> String {
-    DEFAULT_MODEL.to_string()
+    String::new()
 }
 fn default_provider() -> String {
     DEFAULT_PROVIDER.to_string()
@@ -177,13 +176,20 @@ impl Default for AiConfigInner {
 }
 
 impl AiConfigInner {
+    fn replace_models(&mut self, models: Vec<ModelProfile>, active_model: String) {
+        self.models = models;
+        self.active_model = active_model;
+        if self.models.is_empty() { self.model.clear(); }
+        self.normalize();
+    }
+
     /// Migrate the first model profile out of the legacy single-model fields and keep
     /// active_model valid.
     fn normalize(&mut self) {
-        if self.models.is_empty() {
+        if self.models.is_empty() && !self.model.trim().is_empty() {
             self.models.push(ModelProfile {
                 id: "default".to_string(),
-                name: "默认模型".to_string(),
+                name: self.model.clone(),
                 provider: self.provider.clone(),
                 base_url: self.base_url.clone(),
                 model: self.model.clone(),
@@ -193,7 +199,7 @@ impl AiConfigInner {
             });
         }
         if self.active_model.is_empty() || !self.models.iter().any(|m| m.id == self.active_model) {
-            self.active_model = self.models[0].id.clone();
+            self.active_model = self.models.first().map(|model| model.id.clone()).unwrap_or_default();
         }
         self.sync_legacy();
     }
@@ -205,6 +211,9 @@ impl AiConfigInner {
             self.provider = m.provider;
             self.base_url = m.base_url;
             self.model = m.model;
+        } else {
+            self.active_model.clear();
+            self.model.clear();
         }
     }
 }
@@ -430,11 +439,7 @@ pub fn set_ai_provider(state: State<'_, AiConfig>, provider: String) {
 /// Replace the entire model list and the active model in one call.
 #[tauri::command]
 pub fn set_ai_models(state: State<'_, AiConfig>, models: Vec<ModelProfile>, active_model: String) {
-    set_field(&state, |c| {
-        c.models = models;
-        c.active_model = active_model;
-        c.normalize();
-    });
+    set_field(&state, |c| c.replace_models(models, active_model));
 }
 
 /// Switch the active model by id.
@@ -615,7 +620,7 @@ pub fn get_ai_config(state: State<'_, AiConfig>) -> AiConfigInfo {
         .unwrap_or_else(|_| AiConfigInfo {
             has_key: false,
             base_url: DEFAULT_BASE_URL.to_string(),
-            model: DEFAULT_MODEL.to_string(),
+            model: String::new(),
             provider: DEFAULT_PROVIDER.to_string(),
             has_anthropic_key: false,
             has_gemini_key: false,
@@ -1029,6 +1034,25 @@ mod config_tests {
     }
 
     #[test]
+    fn empty_models_remain_empty_after_save_and_reload() {
+        let mut config = AiConfigInner::default();
+        config.normalize();
+        assert!(config.models.is_empty());
+        assert!(config.model.is_empty());
+        config.model = "configured-model".into();
+        config.normalize();
+        assert_eq!(config.models.len(), 1);
+        assert_eq!(config.models[0].model, "configured-model");
+        config.replace_models(Vec::new(), "default".into());
+        let json = serde_json::to_string(&config).unwrap();
+        let mut reloaded: AiConfigInner = serde_json::from_str(&json).unwrap();
+        reloaded.normalize();
+        assert!(reloaded.models.is_empty());
+        assert!(reloaded.model.is_empty());
+        assert!(reloaded.active_model.is_empty());
+    }
+
+    #[test]
     fn serialized_config_never_carries_keys() {
         let mut inner = AiConfigInner::default();
         inner.api_key = Some("sk-secret".into());
@@ -1056,6 +1080,7 @@ mod config_tests {
     #[test]
     fn legacy_credentials_are_retained_until_every_endpoint_is_migrated() {
         let mut config = AiConfigInner::default();
+        config.model = "configured-model".into();
         config.normalize();
         let kind = config.models[0].provider.clone();
         let mut second = config.models[0].clone();
