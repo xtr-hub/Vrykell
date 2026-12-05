@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+const platform = vi.hoisted(() => ({ isLinux: false, isMacOS: false }));
+vi.mock('../runtime', () => platform);
+
 const { create, onCreated, listen, emitTo, show, hide, destroy, focus, ignoreCursor, isVisible } = vi.hoisted(() => ({
   create: vi.fn(),
   onCreated: vi.fn(),
@@ -30,13 +33,18 @@ vi.mock('@tauri-apps/api/webviewWindow', () => ({
     isVisible = isVisible;
   },
 }));
-vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ label: 'main' }),
+  LogicalPosition: class { constructor(public x: number, public y: number) {} },
+}));
 vi.mock('@tauri-apps/api/event', () => ({ listen, emitTo }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }));
 
 afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
+  platform.isLinux = false;
+  platform.isMacOS = false;
   vi.resetModules();
   vi.clearAllMocks();
   onCreated.mockImplementation((notify: () => void) => notify());
@@ -48,6 +56,47 @@ beforeEach(() => {
   focus.mockResolvedValue(undefined);
   ignoreCursor.mockResolvedValue(undefined);
   isVisible.mockResolvedValue(true);
+});
+
+it.each(['linux', 'macos', 'windows'])('sets preview input transparency at a safe native lifecycle stage on %s', async (os) => {
+  platform.isLinux = os === 'linux';
+  platform.isMacOS = os === 'macos';
+  const { showDetachedWorkspaceAt, moveToNewAppWindow } = await import('../appWindows');
+  const contents = { draft: 'Preserve this draft' };
+  const point = { x: 500, y: 120 };
+  showDetachedWorkspaceAt(point, undefined, Promise.resolve(contents));
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  const receive = listen.mock.calls[0]![1];
+  receive({ payload: 'request' });
+  await vi.waitFor(() => expect(emitTo).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('workspace-payload:'), contents));
+  if (platform.isLinux) expect(ignoreCursor).not.toHaveBeenCalled();
+  else expect(ignoreCursor).toHaveBeenCalledWith(true);
+  receive({ payload: 'ready' });
+  await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(ignoreCursor).toHaveBeenCalledWith(true));
+  if (platform.isLinux) expect(show).toHaveBeenCalledBefore(ignoreCursor);
+  else expect(ignoreCursor).toHaveBeenCalledBefore(show);
+  const commit = vi.fn();
+  await moveToNewAppWindow(contents, commit, point);
+  expect(commit).toHaveBeenCalledOnce();
+  expect(ignoreCursor).toHaveBeenLastCalledWith(false);
+});
+
+it('does not request an input shape for a hidden native window during a direct Linux handoff', async () => {
+  platform.isLinux = true;
+  const { moveToNewAppWindow } = await import('../appWindows');
+  const commit = vi.fn();
+  const move = moveToNewAppWindow({}, commit, { x: 500, y: 120 });
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  const receive = listen.mock.calls[0]![1];
+  receive({ payload: 'request' });
+  await vi.waitFor(() => expect(emitTo).toHaveBeenCalled());
+  expect(ignoreCursor).not.toHaveBeenCalled();
+  receive({ payload: 'ready' });
+  await move;
+  expect(show).toHaveBeenCalledBefore(ignoreCursor);
+  expect(ignoreCursor).not.toHaveBeenCalledWith(true);
+  expect(commit).toHaveBeenCalledOnce();
 });
 
 it('keeps the handoff off the URL and shows the window after its contents are ready', async () => {

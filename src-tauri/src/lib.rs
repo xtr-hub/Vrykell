@@ -21,6 +21,8 @@ pub fn run_app_mcp_helper() -> Option<i32> { agent::app_mcp::run_helper() }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    platform::window_frame::configure_display_backend();
     #[cfg(target_os = "macos")]
     configure_keyboard_input();
     // On failure, fall back to an in-memory database (history unavailable) instead of crashing at startup.

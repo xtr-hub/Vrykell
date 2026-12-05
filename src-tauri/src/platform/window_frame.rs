@@ -5,6 +5,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::ipc::Channel;
 
+#[cfg(target_os = "linux")]
+fn prefer_compatible_display(explicit_backend: bool, wayland_session: bool, x11_available: bool) -> bool {
+    !explicit_backend && wayland_session && x11_available
+}
+
+/// Select the coordinate-capable display before the toolkit or worker threads start.
+#[cfg(target_os = "linux")]
+pub fn configure_display_backend() {
+    let explicit = std::env::var_os("GDK_BACKEND").is_some();
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    if !explicit && wayland && prefer_compatible_display(explicit, wayland, pointer::display_available()) {
+        std::env::set_var("GDK_BACKEND", "x11");
+    }
+}
+
 #[cfg(windows)]
 #[path = "window_dock.rs"]
 mod dock;
@@ -81,6 +96,16 @@ fn track_pointer(
 #[cfg(all(test, any(windows, target_os = "macos", target_os = "linux")))]
 mod drag_tests {
     use super::pressed_escape_during_drag;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn compatible_display_preserves_explicit_choices_and_native_only_sessions() {
+        use super::prefer_compatible_display;
+        assert!(prefer_compatible_display(false, true, true));
+        assert!(!prefer_compatible_display(true, true, true));
+        assert!(!prefer_compatible_display(false, true, false));
+        assert!(!prefer_compatible_display(false, false, true));
+    }
 
     #[test]
     fn a_key_held_before_start_does_not_cancel_the_drag() {
@@ -180,6 +205,13 @@ mod pointer {
         display: *mut c_void,
         root: c_ulong,
         escape: usize,
+    }
+
+    pub fn display_available() -> bool {
+        let display = unsafe { XOpenDisplay(std::ptr::null()) };
+        if display.is_null() { return false; }
+        unsafe { XCloseDisplay(display); }
+        true
     }
 
     impl Connection {

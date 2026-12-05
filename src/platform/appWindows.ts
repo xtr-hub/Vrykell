@@ -12,7 +12,7 @@ import {
 import { Channel, isTauri } from '@tauri-apps/api/core';
 import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { t } from '@i18n';
-import { isMacOS } from './runtime';
+import { isLinux, isMacOS } from './runtime';
 import { diagnostic, invoke } from './diagnostics';
 import {
   isWorkspaceWindowLabel as validWorkspaceLabel,
@@ -825,7 +825,7 @@ function syncDetachedPreview(surface: DetachedPreview) {
       if (previewWindow !== surface) return;
       const contents = surface.shown
         ? undefined
-        : Promise.all([child.setIgnoreCursorEvents(true).catch(() => {}), surface.payload?.then(accept)]);
+        : Promise.all([isLinux ? Promise.resolve() : child.setIgnoreCursorEvents(true).catch(() => {}), surface.payload?.then(accept)]);
       void contents?.catch(() => {});
       while (previewWindow === surface) {
         if (!surface.visible) {
@@ -850,12 +850,14 @@ function syncDetachedPreview(surface: DetachedPreview) {
           document.documentElement.setAttribute('data-workspace-drag-outside', '');
           try {
             await child.show();
+            // The native input surface exists only after showing the window on this platform.
+            if (isLinux) await child.setIgnoreCursorEvents(true).catch(() => {});
           } catch (error) {
             if (previewWindow === surface && surface.visible) document.documentElement.removeAttribute('data-workspace-drag-outside');
             throw error;
           }
           surface.shown = true;
-          diagnostic('workspace-window-preview-visible', { durationMs: Math.round(performance.now() - surface.started) });
+          diagnostic('workspace-window-preview-visible', { durationMs: Math.round(performance.now() - surface.started), deferredInputSurface: isLinux });
         }
         if (at === surface.point && surface.visible) break;
       }
@@ -932,7 +934,7 @@ export async function moveToNewAppWindow(
     });
     const display = async () => {
       await workspace.created;
-      if (!preview?.shown) await child.setIgnoreCursorEvents(true).catch(() => {});
+      if (!preview?.shown && !isLinux) await child.setIgnoreCursorEvents(true).catch(() => {});
       await preview?.work;
       if (!preview?.shown || point?.x !== preview.placedAt?.x || point?.y !== preview.placedAt?.y) {
         const anchor = previewAnchor(preview?.grip ?? grip, await accept);

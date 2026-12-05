@@ -5,6 +5,8 @@ import { pickPlacementZone } from './placement';
 const bar = (page: Page) => page.getByTestId('workspace-instance-bar');
 const editor = (page: Page) => page.getByTestId('file-editor');
 
+test.use({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/145.0.0.0 Safari/537.36' });
+
 test('a new workspace opens history and AI around the terminal and respects a later layout change', async ({ page }, info) => {
   await setupTauriMock(page, { freshWorkspace: true });
   await page.setViewportSize({ width: 1240, height: 800 });
@@ -313,7 +315,7 @@ test('a failed window creation leaves the unsaved original available from its ta
     (window as unknown as { __FAIL_WORKSPACE_WINDOW__: boolean }).__FAIL_WORKSPACE_WINDOW__ = true;
   });
   const first = await openDrafts(page);
-  await first.press('Shift+F10');
+  await first.click({ button: 'right' });
   await page.getByText('将标签页移到新窗口', { exact: true }).click();
   await expect(page.locator('#app-notifications').getByRole('alert')).toBeVisible();
   await first.click();
@@ -444,7 +446,7 @@ test('a tab drag survives loss of webview capture and uses the native release on
 test('detaching a group keeps its members together and permits dragging the group back', async ({ page, context }) => {
   await setupTauriMock(context, { workspaceWindows: true });
   const first = await openDrafts(page);
-  await first.press('Shift+F10');
+  await first.click({ button: 'right' });
   await page.getByRole('button', { name: '新建分组', exact: true }).click();
   await page.getByRole('textbox', { name: '分组名称' }).fill('Notes');
   await page.getByRole('textbox', { name: '分组名称' }).press('Enter');
@@ -452,7 +454,6 @@ test('detaching a group keeps its members together and permits dragging the grou
   await second.press('Shift+F10');
   await page.getByRole('menuitem', { name: '移至标签组', exact: true }).press('ArrowRight');
   await page.getByRole('button', { name: 'Notes', exact: true }).last().click();
-  await bar(page).getByRole('button', { name: '新建文件', exact: true }).click();
   const group = (target: Page) =>
     bar(target)
       .locator('[data-group-card]')
@@ -468,10 +469,8 @@ test('detaching a group keeps its members together and permits dragging the grou
   const child = await opened;
   await expect(group(child).getByRole('tab')).toHaveCount(2);
   await expect(group(page)).toHaveCount(0);
-  await expect(bar(page).getByRole('tab', { name: /未命名 3/ })).toBeVisible();
-  const to = (await bar(page)
-    .getByRole('tab', { name: /未命名 3/ })
-    .boundingBox())!;
+  await expect(page.getByTestId('code-start-page')).toBeVisible();
+  const to = (await bar(page).boundingBox())!;
   await child.evaluate((box) => {
     (window as unknown as { __WINDOW_DRAG_RELEASE__: [number, number] }).__WINDOW_DRAG_RELEASE__ = [
       100 + box.x + 4,

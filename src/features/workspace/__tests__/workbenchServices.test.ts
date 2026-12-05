@@ -9,6 +9,7 @@ import { useHarnessStore } from '@features/chat/stores/harness';
 import { useBlockStore } from '@features/terminal/stores/blocks';
 import { useTerminalStore } from '@features/terminal/stores/terminal';
 import * as groupApi from '@platform/api/group';
+import * as appWindows from '@platform/appWindows';
 import { deleteSession } from '@platform/api/session';
 import { saveWorkspaceHistory } from '@platform/api/historyPage';
 import { emptyWorkbench, putContainer, type WorkspaceContainer } from '../model/workbench';
@@ -49,6 +50,7 @@ import { useUiStore } from '../stores/ui';
 import { parseWorkbench } from '../model/workbench';
 import { captureContainerHistory, createWorkspaceHistoryWriter, persistContainerHistory } from '../services/workspaceHistory';
 import { currentWorkspaceResources, hasWorkspaceWindowContent } from '../services/workspaceResources';
+import { moveTabToNewWindow } from '../services/windowHandoff';
 import { t } from '@i18n';
 
 vi.mock('@platform/diagnostics', () => ({ invoke: vi.fn(async () => undefined), diagnostic: vi.fn() }));
@@ -132,6 +134,36 @@ beforeEach(() => {
   useTerminalStore.setState({ sessions: {}, focusedPaneId: null });
   useUiStore.setState({ settingsOpen: false });
   useWorkbenchFeedback.setState({ failure: null });
+});
+
+it('restores the source start page after its final conversation group moves out', async () => {
+  useWorkbenchStore.setState({ snapshot: emptyWorkbench(), ready: true });
+  useWorkspaceNavigation.setState({ area: 'ai' });
+  const stop = startWorkbenchRuntime();
+  const first = conversation('one');
+  const second = conversation('two');
+  synchronizeWorkbench();
+  const ids = useWorkbenchStore.getState().snapshot.tabs
+    .filter((tab) => panesOf(tab).some((pane) => pane.resourceId === first || pane.resourceId === second))
+    .map((tab) => tab.id);
+  expect(ids).toHaveLength(2);
+  group('outgoing-group', 'ai', ids);
+  const available = vi.spyOn(appWindows, 'canOpenWorkspaceWindow').mockReturnValue(true);
+  const move = vi.spyOn(appWindows, 'moveToNewAppWindow').mockImplementation(async (payload, commit) => {
+    await payload;
+    await commit('app-test');
+  });
+  try {
+    expect(await moveTabToNewWindow('outgoing-group')).toBe(true);
+    expect(useAiWorkspace.getState().nativeTabs).toEqual([]);
+    const state = useWorkspaceStore.getState();
+    expect(state.tabs.find((tab) => tab.id === state.activeId)?.kind).toBe('start-ai');
+    expect(useWorkbenchStore.getState().snapshot.groups).toEqual([]);
+  } finally {
+    move.mockRestore();
+    available.mockRestore();
+    stop();
+  }
 });
 
 it('ignores a blank sidebar chat when deciding whether a window has work left', () => {

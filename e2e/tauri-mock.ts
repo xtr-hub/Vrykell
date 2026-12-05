@@ -293,11 +293,11 @@ export async function setupTauriMock(page: Page | BrowserContext, opts: TauriMoc
       const aiConfig: { hasKey: boolean; baseUrl: string; model: string } = {
         hasKey: true,
         baseUrl: activeProfile?.baseUrl ?? 'https://api.openai.com/v1',
-        model: activeProfile?.model ?? 'gpt-4o-mini',
+        model: activeProfile?.model ?? '',
       };
       // ── AI multi-model configuration (read and written by the settings page's model configuration) ──
       const aiModels: { id: string; name: string; provider: string; baseUrl: string; model: string }[] = models;
-      let aiActive = active;
+      let aiActive = activeProfile?.id ?? '';
       let aiProvider: string = activeProfile?.provider ?? 'openai-compatible';
       /** Providers (endpoint ids) that hold a key in this mock; the local endpoint starts with one. */
       const aiProviderKeys = new Set<string>(['openai-compatible|http://127.0.0.1:11434/v1']);
@@ -1405,6 +1405,9 @@ export async function setupTauriMock(page: Page | BrowserContext, opts: TauriMoc
                 aiProvider = selected.provider;
                 aiConfig.baseUrl = selected.baseUrl;
                 aiConfig.model = selected.model;
+              } else {
+                aiActive = '';
+                aiConfig.model = '';
               }
               aiModelCalls.push({ kind: 'set_models', models: args.models as unknown[], active: args.activeModel as string });
               return undefined;
@@ -2656,7 +2659,9 @@ export async function setupTauriMock(page: Page | BrowserContext, opts: TauriMoc
                 throw new Error('Window unavailable');
               if (workspaceWindows && options.label.startsWith('app-') && options.visible === false) {
                 setWindowSurface(options.label, 'hidden');
-                hiddenWorkspaces.set(options.label, options);
+                // Keep the hidden renderer alive when input pass-through is deferred until show.
+                if (/Linux/.test(navigator.userAgent)) openPopup(options);
+                else hiddenWorkspaces.set(options.label, options);
               } else {
                 setWindowSurface(options.label, 'visible');
                 openPopup(options);

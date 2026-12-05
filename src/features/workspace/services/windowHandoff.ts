@@ -632,6 +632,7 @@ function prepareOutgoingWindowTab(id: string) {
           useWorkspaceStore.setState((state) => ({ groups: state.groups.filter((item) => item.id !== id) }));
         }
       });
+      useWorkspaceStore.getState().ensureStartPages();
     },
   };
 }
