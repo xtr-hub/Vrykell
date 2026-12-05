@@ -3,6 +3,24 @@ import { afterEach, expect, it, vi } from 'vitest';
 import FolderTabs from '@ui/layout/FolderTabs';
 import { tabCapabilities, type TabHandle } from '@ui/layout/tabHandle';
 import { useListReorder } from '@ui/layout/listReorder';
+import type { TabGroupController } from '@ui/layout/tabGroups';
+
+it('shows a collapsed group surface only while it owns the selected tab', () => {
+  const grouping: TabGroupController = { groups: [{ id: 'group', title: 'Project', collapsed: true, members: ['first'] }],
+    colors: {}, create: vi.fn(), assign: vi.fn(), rename: vi.fn(), collapse: vi.fn(), remove: vi.fn(), color: vi.fn(), move: vi.fn() };
+  const props = { items, label: 'Documents', toolbar: null, grouping, onSelect: vi.fn(), onClose: vi.fn(), onMove: vi.fn() };
+  const view = render(<FolderTabs {...props} selected="first" />);
+  const group = screen.getByRole('button', { name: 'Project' });
+  expect(group).toHaveAttribute('data-tab-surface', 'true');
+  view.rerender(<FolderTabs {...props} selected="second" />);
+  expect(group).not.toHaveAttribute('data-tab-surface');
+  fireEvent.mouseEnter(group);
+  expect(group).not.toHaveAttribute('data-tab-surface');
+  view.rerender(<FolderTabs {...props} selected="second" grouping={{ ...grouping, groups: [{ ...grouping.groups[0]!, collapsed: false }] }} />);
+  expect(group).not.toHaveAttribute('data-tab-surface');
+  view.rerender(<FolderTabs {...props} selected="first" grouping={{ ...grouping, groups: [{ ...grouping.groups[0]!, collapsed: false }] }} />);
+  expect(group).not.toHaveAttribute('data-tab-surface');
+});
 
 const items: TabHandle[] = ['first', 'second'].map((id) => ({
   id,

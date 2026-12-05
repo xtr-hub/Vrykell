@@ -160,7 +160,8 @@ function GitComparisonContent({
             { label: t('Next change'), disabled: !navigate, onClick: () => navigate?.('next') },
             { label: t('Refresh comparison'), onClick: refresh },
           ]}
-          toolbar={
+          toolbar={null}
+          contentToolbar={
             <>
               <Select
                 aria-label={t('Comparison layout')}

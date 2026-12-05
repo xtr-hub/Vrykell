@@ -82,7 +82,6 @@ export default function GroupedTabList({
   const grip = useRef<{ ratio: number; offsetY: number } | undefined>(undefined);
   const [menu, setMenu] = useState<{ anchor: MenuAnchor; tab?: TabHandle; group?: TabGroupHandle } | null>(null);
   const [name, setName] = useState('');
-  const [hovered, setHovered] = useState<string | null>(null);
   const [newGroupId, setNewGroupId] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ group: TabGroupHandle; mode: 'delete' | 'archive' } | null>(null);
   const groups = grouping?.groups ?? [];
@@ -342,8 +341,6 @@ export default function GroupedTabList({
                 data-group-dragging={drag?.id === group.id ? 'true' : undefined}
                 data-drop-into={dwell === group.id ? 'true' : undefined}
                 data-workspace-drag-source={externalDragSourceId === group.id ? '' : undefined}
-                onMouseEnter={() => setHovered(group.id)}
-                onMouseLeave={() => setHovered(null)}
                 style={
                   { '--terminal-group-color': color === 'neutral' ? 'var(--text-secondary)' : `var(--group-${color})` } as CSSProperties
                 }>
@@ -364,9 +361,7 @@ export default function GroupedTabList({
                     data-reorder-item={group.id}
                     data-reorder-kind="group"
                     data-reorder-measure="container"
-                    data-tab-surface={
-                      collapsed && (group.members.includes(selected) || hovered === group.id || drag?.id === group.id) ? 'true' : undefined
-                    }
+                    data-tab-surface={group.collapsed && drag?.id !== group.id && group.members.includes(selected) ? 'true' : undefined}
                     aria-label={group.title}
                     aria-expanded={!collapsed}
                     data-tip={t('Collapse or expand group · Right-click to rename · Drag to reorder')}

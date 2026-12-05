@@ -3,6 +3,39 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import ResourceContent, { ResourceContentProvider, ResourceContentSlot } from '@ui/layout/ResourceContent';
 import WorkspaceHeader, { WorkspaceHeaderProvider, WorkspaceHeaderSlot } from '@ui/layout/WorkspaceHeader';
+import FolderTabs from '@ui/layout/FolderTabs';
+
+it('keeps each pane toolbar visible while focus changes without remounting its draft', () => {
+  const mounted = vi.fn();
+  function Document({ id }: { id: string }) {
+    useEffect(() => { mounted(id); }, [id]);
+    return <><WorkspaceHeader><FolderTabs items={[]} selected="" label={id} toolbar={null}
+      contentToolbar={<button>Save {id}</button>} onSelect={() => {}} onClose={() => {}} onMove={() => {}} />
+    </WorkspaceHeader><input aria-label={`Draft ${id}`} /></>;
+  }
+  function Pane({ id, focused }: { id: string; focused: boolean }) {
+    const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+    return <section><header data-testid={`toolbar-${id}`} ref={setToolbar} />
+      <ResourceContentSlot id={id} visible focused={focused} toolbarTarget={toolbar} retainHeader />
+    </section>;
+  }
+  function View({ focused }: { focused: string }) {
+    return <WorkspaceHeaderProvider><ResourceContentProvider><WorkspaceHeaderSlot />
+      {['one', 'two'].map((id) => <Pane key={id} id={id} focused={focused === id} />)}
+      {['one', 'two'].map((id) => <ResourceContent key={id} id={id} active={false}>{() => <Document id={id} />}</ResourceContent>)}
+    </ResourceContentProvider></WorkspaceHeaderProvider>;
+  }
+  const view = render(<View focused="one" />);
+  const draft = screen.getByRole('textbox', { name: 'Draft one' });
+  fireEvent.change(draft, { target: { value: 'Unsaved draft' } });
+  for (const focused of ['two', 'one']) {
+    view.rerender(<View focused={focused} />);
+    for (const id of ['one', 'two'])
+      expect(within(screen.getByTestId(`toolbar-${id}`)).getByRole('button', { name: `Save ${id}` })).toBeVisible();
+    expect(draft).toHaveValue('Unsaved draft');
+  }
+  expect(mounted).toHaveBeenCalledTimes(2);
+});
 
 it('does not recursively rebuild a resource when another resource registers its slot', () => {
   const mounted = vi.fn();

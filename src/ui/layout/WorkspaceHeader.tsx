@@ -1,6 +1,16 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+const ToolbarTarget = createContext<HTMLElement | null>(null);
+
+export function WorkspaceToolbarScope({ target, children }: { target: HTMLElement | null; children: ReactNode }) {
+  return <ToolbarTarget.Provider value={target}>{children}</ToolbarTarget.Provider>;
+}
+
+export function useWorkspaceToolbarTarget() {
+  return useContext(ToolbarTarget);
+}
+
 const HeaderTarget = createContext<{ target: HTMLElement | null; setTarget: (element: HTMLDivElement | null) => void } | undefined>(
   undefined,
 );

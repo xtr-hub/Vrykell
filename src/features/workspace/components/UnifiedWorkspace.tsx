@@ -67,7 +67,6 @@ export default function UnifiedWorkspace({ active }: { active: boolean }) {
   const [placement, setPlacement] = useState<Addition | null>(null);
   const [launcher, setLauncher] = useState<{ split: boolean; anchor?: DropdownAnchor } | null>(null);
   const [terminalPicker, setTerminalPicker] = useState<{ source: 'shell' | 'ssh'; split: boolean; anchor?: DropdownAnchor } | null>(null);
-  const [resourceToolbar, setResourceToolbar] = useState<HTMLSpanElement | null>(null);
   useEffect(() => {
     if (!active || !ready) return;
     if (state.layout) {
@@ -77,7 +76,6 @@ export default function UnifiedWorkspace({ active }: { active: boolean }) {
     reconcileUnifiedResources(ids);
   }, [active, key, ready]);
   const cells = state.layout ? workspacePaneCells(state.layout) : [];
-  const focused = cells.find((cell) => cell.id === state.focused) ?? cells[0];
   const placed = new Set(cells.map((cell) => cell.resourceId));
   const anchor = (trigger: HTMLButtonElement, split: boolean) => {
     setMenu({ anchor: { ...dropdownAnchorBelow(trigger), trigger }, split });
@@ -179,7 +177,6 @@ export default function UnifiedWorkspace({ active }: { active: boolean }) {
     },
     { label: t('Agents'), onClick: (row, menuAnchor) => setLauncher(pickerOrigin(row, menuAnchor)) },
   ];
-  const focusedResource = resources.find((resource) => resource.id === focused?.resourceId);
   return (
     <section className="unified-workspace" data-testid="unified-workspace" style={{ display: active ? 'flex' : 'none' }} inert={!visible}>
       <WorkspaceHeader active={visible}>
@@ -201,30 +198,12 @@ export default function UnifiedWorkspace({ active }: { active: boolean }) {
           tabActions={strip.tabActions}
           menuLabel={t('Workspace actions')}
           menuItems={[...(strip.tabActions?.(state.activeTabId) ?? []), ...creation(false), { label: t('All history'), onClick: history }]}
-          toolbar={
+          toolbar={null}
+          creation={
             <>
-              {!state.startActive && resources.find((resource) => resource.id === focused?.resourceId)?.kind === 'terminal' && (
-                <SshResourcesAction />
-              )}
               <IconButton compact aria-label={t('All history')} data-tip={t('All history')} onClick={history}>
                 <History size={16} />
               </IconButton>
-              <span ref={setResourceToolbar} className="unified-resource-actions" />
-              {!state.startActive && focusedResource && (focusedResource.kind === 'conversation' || focusedResource.kind === 'agent') && (
-                <IconButton
-                  compact
-                  aria-label={t('Dock AI to side')}
-                  data-tip={t('Dock AI to side')}
-                  onClick={() => {
-                    moveMainConversationToSide(focusedResource.id);
-                  }}>
-                  <PanelRight size={16} />
-                </IconButton>
-              )}
-            </>
-          }
-          creation={
-            <>
               <IconButton compact aria-label={t('Open file')} data-tip={t('Open file')} onClick={() => void openWorkspaceFile()}>
                 <FolderOpenSmall size={iconSizes.compact} />
               </IconButton>
@@ -255,7 +234,14 @@ export default function UnifiedWorkspace({ active }: { active: boolean }) {
         focused={state.focused}
         resources={resources}
         visible={visible && !state.startActive}
-        toolbarTarget={resourceToolbar}
+        renderPaneActions={(resource) => resource.kind === 'terminal' ? (
+          <SshResourcesAction targetPaneId={resource.paneId} />
+        ) : (resource.kind === 'conversation' || resource.kind === 'agent') && (
+          <IconButton compact aria-label={t('Dock AI to side')} data-tip={t('Dock AI to side')}
+            onClick={() => moveMainConversationToSide(resource.id)}>
+            <PanelRight size={16} />
+          </IconButton>
+        )}
         onFocus={focusUnifiedResource}
         onRatio={state.ratio}
         placing={!!placement}

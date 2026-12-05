@@ -9,6 +9,8 @@ import { useHorizontalWheel } from '@ui/hooks/useHorizontalWheel';
 import type { TabHandle } from './tabHandle';
 import type { TabGroupController } from './tabGroups';
 import GroupedTabList, { type TrackWindowTabDrag } from './GroupedTabList';
+import { createPortal } from 'react-dom';
+import { useWorkspaceToolbarTarget } from './WorkspaceHeader';
 
 /** All tab strips share grouping, menus, keyboard navigation and reserved toolbar space. */
 export default function FolderTabs({
@@ -19,6 +21,7 @@ export default function FolderTabs({
   className = '',
   headerClassName = '',
   toolbar,
+  contentToolbar,
   creation,
   leading,
   empty,
@@ -42,6 +45,7 @@ export default function FolderTabs({
   className?: string;
   headerClassName?: string;
   toolbar: ReactNode;
+  contentToolbar?: ReactNode;
   listId?: string;
   grouping?: TabGroupController;
   empty?: ReactNode;
@@ -61,6 +65,7 @@ export default function FolderTabs({
   onRename?: (id: string, title: string) => void;
 }) {
   const instanceId = useId();
+  const toolbarTarget = useWorkspaceToolbarTarget();
   const [blankMenu, setBlankMenu] = useState<MenuAnchor | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   useHorizontalWheel(toolbarRef, true);
@@ -101,6 +106,7 @@ export default function FolderTabs({
         render={(item, preview) => <FolderTabContent item={item} selected={selected === item.id} onClose={preview ? undefined : onClose} />}
       />
       <div ref={toolbarRef} className="folder-actions">
+        {toolbarTarget ? contentToolbar && createPortal(contentToolbar, toolbarTarget) : contentToolbar}
         {toolbar}
       </div>
       {creation && <div className="folder-create">{creation}</div>}

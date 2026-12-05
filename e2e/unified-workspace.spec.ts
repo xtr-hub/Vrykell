@@ -81,11 +81,10 @@ test('opens creation pickers under the tab bar toolbar', async ({ page }) => {
   const picker = page.getByRole('dialog', { name: '连接服务器', exact: true });
   await expect(picker).toBeVisible();
   const bounds = (await picker.boundingBox())!;
-  // Flush under the toolbar strip, right-aligned with the trigger that opened the menu,
-  // instead of following the clicked menu row.
+  // The picker keeps the creation button's anchor after its menu closes.
   expect(bounds.y).toBeGreaterThanOrEqual(plusBounds.y + plusBounds.height);
   expect(bounds.y - (plusBounds.y + plusBounds.height)).toBeLessThan(12);
-  expect(Math.abs(bounds.x + bounds.width - (plusBounds.x + plusBounds.width))).toBeLessThan(3);
+  expect(Math.abs(bounds.x - plusBounds.x)).toBeLessThan(3);
 });
 
 test('anchors tab-bar menu pickers below the strip at the pointer', async ({ page }) => {
@@ -94,9 +93,10 @@ test('anchors tab-bar menu pickers below the strip at the pointer', async ({ pag
   await page.getByTestId('workspace-area-unified').click();
   const bar = page.getByTestId('workspace-instance-bar');
   const tabs = bar.getByRole('tablist', { name: '全部工作区标签' });
-  const tabBounds = (await tabs.boundingBox())!;
+  const blank = tabs.locator('.terminal-ungrouped-tail');
+  const tabBounds = (await blank.boundingBox())!;
   const plusBounds = (await bar.getByRole('button', { name: '新建工作区标签', exact: true }).boundingBox())!;
-  await tabs.click({ button: 'right', position: { x: tabBounds.width / 2, y: tabBounds.height / 2 } });
+  await blank.click({ button: 'right', position: { x: tabBounds.width / 2, y: tabBounds.height / 2 } });
   const menu = page.getByRole('menu', { name: '工作区操作', exact: true });
   await menu.getByRole('menuitem', { name: '连接服务器', exact: true }).click();
   const picker = page.getByRole('dialog', { name: '连接服务器', exact: true });

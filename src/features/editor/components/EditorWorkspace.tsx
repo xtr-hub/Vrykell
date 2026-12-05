@@ -349,7 +349,8 @@ function DocumentContent({ file, active, focused }: { file: EditorFile; active: 
               : []),
             { label: t('Discard changes'), group: 'danger', disabled: !dirty || document?.saving, onClick: () => setReload(true) },
           ]}
-          toolbar={
+          toolbar={null}
+          contentToolbar={
             <>
               {markdown && (
                 <IconButton

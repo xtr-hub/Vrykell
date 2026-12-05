@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import SplitPaneLayout, { type SplitCell } from '@ui/layout/SplitPaneLayout';
 import { SplitPaneSurface } from '@ui/layout/SplitPane';
 import { ResourceContentSlot } from '@ui/layout/ResourceContent';
@@ -18,6 +18,8 @@ import {
 import { useUiStore } from '../stores/ui';
 import { workspaceSplitMenu, type WorkspaceCreation } from '../model/workspaceCreation';
 import type { WorkspaceScope } from '../model/workbench';
+import WorkspaceResourceIcon from './WorkspaceResourceIcon';
+import { useDefaultShellType } from '../hooks/useDefaultShellType';
 
 export default function WorkspacePaneCanvas({
   containerId,
@@ -25,7 +27,7 @@ export default function WorkspacePaneCanvas({
   focused,
   resources,
   visible,
-  toolbarTarget,
+  renderPaneActions,
   retainHeader,
   dividerTestPrefix,
   splitScope = 'unified',
@@ -44,7 +46,7 @@ export default function WorkspacePaneCanvas({
   focused: string;
   resources: WorkspaceResource[];
   visible: boolean;
-  toolbarTarget?: HTMLElement | null;
+  renderPaneActions?: (resource: WorkspaceResource) => ReactNode;
   retainHeader?: boolean;
   onFocus: (id: string) => void;
   onRatio: (first: string, second: string, ratio: number) => void;
@@ -59,6 +61,7 @@ export default function WorkspacePaneCanvas({
   dividerTestPrefix?: string;
 }) {
   const body = useRef<HTMLDivElement>(null);
+  const defaultShellType = useDefaultShellType();
   const [size, setSize] = useState({ width: 1000, height: 600 });
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const paneMove = useUiStore((state) => state.paneMove);
@@ -126,7 +129,9 @@ export default function WorkspacePaneCanvas({
                   cell={cell}
                   visible={visible}
                   focused={cell.id === focused}
-                  toolbarTarget={toolbarTarget}
+                  showHeading={!retainHeader || cells.length > 1}
+                  actions={renderPaneActions?.(resource)}
+                  defaultShellType={defaultShellType}
                   retainHeader={retainHeader}
                   onFocus={onFocus}
                   onMenu={(event) => {
@@ -190,7 +195,9 @@ function WorkspacePaneHost({
   cell,
   visible,
   focused,
-  toolbarTarget,
+  showHeading,
+  actions,
+  defaultShellType,
   retainHeader,
   onFocus,
   onMenu,
@@ -199,12 +206,15 @@ function WorkspacePaneHost({
   cell: SplitCell;
   visible: boolean;
   focused: boolean;
-  toolbarTarget?: HTMLElement | null;
+  showHeading: boolean;
+  actions?: ReactNode;
+  defaultShellType?: string;
   retainHeader?: boolean;
   onFocus: (id: string) => void;
   onMenu: (event: MouseEvent) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     const element = host.current;
     if (!element || !visible || focused) return;
@@ -234,7 +244,19 @@ function WorkspacePaneHost({
       className="unified-pane"
       data-resource-id={resource.id}
       data-focused={focused || undefined}>
-      <ResourceContentSlot id={resource.id} visible={visible} focused={focused} toolbarTarget={toolbarTarget} retainHeader={retainHeader} />
+      {showHeading && (
+        <div className="workspace-pane-heading" data-testid="workspace-pane-heading">
+          <span className="workspace-pane-title" data-tip={resource.title}>
+            <WorkspaceResourceIcon resource={resource} defaultShellType={defaultShellType} />
+            <span>{resource.title}</span>
+          </span>
+          <div className="folder-actions workspace-pane-actions">
+            <div ref={setToolbar} className="unified-resource-actions" />
+            {actions}
+          </div>
+        </div>
+      )}
+      <ResourceContentSlot id={resource.id} visible={visible} focused={focused} toolbarTarget={toolbar} retainHeader={retainHeader} />
     </SplitPaneSurface>
   );
 }

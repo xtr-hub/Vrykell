@@ -449,7 +449,6 @@ button.workspace-sidebar-toggle.icon-button:focus-visible {
   background: transparent;
 }
 .terminal-group-preview .terminal-group-chip {
-  border-radius: 5px;
   box-shadow: none;
 }
 .terminal-group-preview .tab-group-header {
@@ -509,44 +508,43 @@ button.workspace-sidebar-toggle.icon-button:focus-visible {
   pointer-events: none;
   z-index: 2;
 }
-/* Collapsed groups drop the colored edge and borrow the active-tab surface only when they
-   own the active tab, are hovered or are being dragged; expanded groups keep the edge. */
+/* Collapsed groups drop the member color rail. */
 .terminal-tab-group[data-group-collapsed='true']::after {
   display: none;
-}
-.terminal-tab-group[data-group-collapsed='true'] .tab-group-header[data-tab-surface='true']::before,
-.terminal-tab-group[data-group-collapsed='true'] .tab-group-header[data-tab-surface='true']::after {
-  content: none;
 }
 .terminal-tab-group > .tab-group-container {
   min-width: 0;
 }
 .terminal-tab-group .tab-group-header {
+  --folder-tab-join-depth: var(--workspace-tab-top-gap, 0px);
+  height: var(--workspace-tab-control-height, 34px);
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 0 6px;
+  padding: 0 4px;
   border-radius: var(--radius-inner) var(--radius-inner) 0 0;
   cursor: pointer;
   max-width: 190px;
   min-width: 28px;
 }
-.terminal-tab-group .tab-group-header[data-tab-surface],
 .terminal-tab-group .tab-group-header,
 .terminal-tab-group .tab-group-header:is(:hover, :focus-visible) {
   background: transparent;
 }
+.terminal-tab-group .tab-group-header[data-tab-surface='true'] {
+  background: var(--folder-tab-paint);
+}
 .terminal-group-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 3px 8px;
-  border-radius: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
   white-space: nowrap;
-  font: var(--fs-caption)/1.5 var(--font-ui);
+  font: var(--fs-caption)/1.2 var(--font-ui);
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--terminal-group-color) 30%, var(--surface));
+  background: color-mix(in srgb, var(--terminal-group-color) 20%, var(--surface));
 }
 /* Dwell highlight: this collapsed group will accept the dragged tab when released. */
 .terminal-tab-group[data-drop-into='true'] .terminal-group-chip {
@@ -630,11 +628,56 @@ button.workspace-sidebar-toggle.icon-button:focus-visible {
   gap: 2px;
   flex-shrink: 0;
 }
+.workspace-pane-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: var(--workspace-context-height, 32px);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0 6px 0 12px;
+  background: var(--xterm-bg);
+  border-bottom: 1px solid var(--border);
+  container-type: inline-size;
+}
+.workspace-pane-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+}
+.workspace-pane-title > svg {
+  flex-shrink: 0;
+}
+.workspace-pane-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unified-pane[data-focused] > .workspace-pane-heading {
+  border-bottom-color: var(--border-strong);
+}
+.unified-pane[data-focused] > .workspace-pane-heading .workspace-pane-title {
+  color: var(--text-primary);
+}
+.workspace-pane-actions {
+  min-width: 0;
+  max-width: 65%;
+  padding: 0;
+  --workspace-toolbar-icon-size: 18px;
+}
+.workspace-pane-actions .unified-resource-actions {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .unified-resource-actions .folder-header {
-  min-height: 0;
-  background: transparent;
-  flex: 0 0 auto;
-  container-type: normal;
+  display: none;
 }
 .unified-resource-actions
   :is(

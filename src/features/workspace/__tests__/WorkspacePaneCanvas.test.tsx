@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import WorkspacePaneCanvas from '../components/WorkspacePaneCanvas';
 import type { WorkspacePaneLayout, WorkspaceResource } from '../model/workspaceResources';
@@ -20,6 +20,21 @@ const resources: WorkspaceResource[] = [
   { id: first.resourceId, title: 'File', kind: 'document', file: { path: '/file' } },
   { id: second.resourceId, title: 'Agent', kind: 'agent', sessionId: 'second' },
 ];
+
+it('gives each split its own title and actions while keeping a single domain pane compact', () => {
+  const props = { containerId: 'titles', focused: 'first', resources, visible: true, retainHeader: true,
+    onFocus: vi.fn(), onRatio: vi.fn(), onPlace: vi.fn(), onCancel: vi.fn(),
+    renderPaneActions: (resource: WorkspaceResource) => <button>Inspect {resource.title}</button> };
+  const view = render(<WorkspacePaneCanvas {...props} layout={first} />);
+  expect(screen.queryByTestId('workspace-pane-heading')).toBeNull();
+  view.rerender(<WorkspacePaneCanvas {...props} layout={{ type: 'split', direction: 'row', ratio: 0.5, first, second }} />);
+  const headings = screen.getAllByTestId('workspace-pane-heading');
+  expect(headings).toHaveLength(2);
+  for (const [index, resource] of resources.entries()) {
+    expect(within(headings[index]!).getByText(resource.title)).toBeVisible();
+    expect(within(headings[index]!).getByRole('button', { name: `Inspect ${resource.title}` })).toBeVisible();
+  }
+});
 
 it('cancels a hidden placement once even when cancellation rerenders the parent', () => {
   const cancelled = vi.fn();

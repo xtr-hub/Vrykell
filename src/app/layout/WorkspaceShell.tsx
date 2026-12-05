@@ -85,13 +85,9 @@ export default function WorkspaceShell() {
   const unifiedTerminal = useUnifiedWorkspace((state) =>
     state.layout?.type === 'pane' && state.layout.resourceId.startsWith('terminal:') ? state.layout.resourceId.slice(9) : '',
   );
-  const unifiedFullscreen = useManualFullscreenVisible(unifiedTerminal);
   const fullSizePane = area === 'unified' ? unifiedTerminal : nativePanes.length === 1 ? nativePanes[0]!.id : '';
   const alternateScreen = useTerminalStore((state) => state.scenes[fullSizePane] === 'altScreen');
-  const hideContext =
-    area === 'unified'
-      ? !!unifiedTerminal && (alternateScreen || unifiedFullscreen)
-      : area === 'terminal' && (alternateScreen || nativeFullscreen);
+  const hideContext = area === 'unified' || (area === 'terminal' && (alternateScreen || nativeFullscreen));
   const showContext = showTabs && !hideContext;
   const codePaneActive = useScopedPaneActive('code');
   const gitSelection = useGitSelection();

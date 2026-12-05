@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { WorkspaceHeaderScope } from '@ui/layout/WorkspaceHeader';
+import { WorkspaceHeaderScope, WorkspaceToolbarScope } from '@ui/layout/WorkspaceHeader';
 import { createResourcePlacements } from './resourcePlacements';
 
 const ContentContext = createContext<ReturnType<typeof createResourcePlacements> | null>(null);
@@ -69,7 +69,7 @@ export default function ResourceContent({
   }, [visible]);
   const focused = placed ? !!slot?.focused : active;
   const [parking, setParking] = useState<HTMLDivElement | null>(null);
-  const header = placed && focused ? (slot.toolbarTarget ?? null) : null;
+  const header = placed ? (slot.toolbarTarget ?? null) : null;
   const [host] = useState(() => {
     const element = document.createElement('div');
     element.className = 'resource-content-host';
@@ -88,9 +88,11 @@ export default function ResourceContent({
     <>
       <div className="resource-content-parking" ref={setParking} />
       {createPortal(
-        <WorkspaceHeaderScope enabled={placed && !slot?.retainHeader} target={header}>
-          {(!defer || visible || visited) && children({ visible, focused, placed, header, retainsHeader: placed && !!slot?.retainHeader })}
-        </WorkspaceHeaderScope>,
+        <WorkspaceToolbarScope target={header}>
+          <WorkspaceHeaderScope enabled={placed && !slot?.retainHeader} target={header}>
+            {(!defer || visible || visited) && children({ visible, focused, placed, header, retainsHeader: placed && !!slot?.retainHeader })}
+          </WorkspaceHeaderScope>
+        </WorkspaceToolbarScope>,
         host,
       )}
     </>

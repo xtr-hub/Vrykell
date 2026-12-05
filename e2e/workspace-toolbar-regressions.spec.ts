@@ -86,7 +86,7 @@ test('docks the focused common-workspace conversation without losing its draft o
   });
   const composer = page.locator('[data-chat-composer]:visible');
   await composer.fill('Keep this draft');
-  await page.getByTestId('workspace-instance-bar').getByRole('button', { name: '将 AI 停靠到侧栏', exact: true }).click();
+  await page.getByTestId('workspace-pane-heading').getByRole('button', { name: '将 AI 停靠到侧栏', exact: true }).click();
   await expect(page.getByTestId('ai-sidebar-content').locator('[data-chat-composer]')).toHaveValue('Keep this draft');
   await expect(page.locator('.unified-pane:visible .terminal-pane')).toHaveCount(1);
 });
