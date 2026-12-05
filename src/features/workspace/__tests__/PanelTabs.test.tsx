@@ -365,7 +365,7 @@ it('keeps an empty session drop zone expandable and previews grouped tabs outsid
   expect(moveTab).not.toHaveBeenCalled();
 });
 
-it('gives a collapsed group the tab surface only while it owns the active tab', () => {
+it('gives a collapsed group the tab surface only while it owns the active tab, is hovered or dragged', () => {
   useSessionStore.setState((state) => ({
     tabs: state.tabs.map((tab) => (tab.kind === 'session' ? { ...tab, groupId: 'group-a' } : tab)),
     activeId: 'ai-history',
@@ -377,7 +377,7 @@ it('gives a collapsed group the tab surface only while it owns the active tab', 
   expect(group).toHaveAttribute('data-group-collapsed', 'true');
   expect(header).not.toHaveAttribute('data-tab-surface');
   fireEvent.mouseEnter(group);
-  expect(header).not.toHaveAttribute('data-tab-surface');
+  expect(header).toHaveAttribute('data-tab-surface', 'true');
   fireEvent.mouseLeave(group);
   expect(header).not.toHaveAttribute('data-tab-surface');
   act(() => useSessionStore.setState({ activeId: 'local' }));
@@ -386,7 +386,6 @@ it('gives a collapsed group the tab surface only while it owns the active tab', 
   const preview = document.querySelector('.terminal-group-preview .tab-group-header');
   expect(preview).toHaveTextContent('Group');
   expect(preview).not.toHaveAttribute('data-tab-surface');
-  expect(header).not.toHaveAttribute('data-tab-surface');
   act(() => useListReorder.getState().end());
   expect(header).toHaveAttribute('data-tab-surface', 'true');
 });

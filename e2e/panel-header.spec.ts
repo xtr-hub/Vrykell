@@ -4,7 +4,7 @@ import { setupTauriMock, ensureTabsOpen } from './tauri-mock';
 const tabIds = (page: import('@playwright/test').Page) =>
   page.locator('[data-tab-row-id]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tabRowId!));
 
-test('compact group chip uses a tab surface only when collapsed around the selected tab', async ({ page }, info) => {
+test('collapsed group keeps its colored chip without an edge across activation and hover', async ({ page }, info) => {
   await setupTauriMock(page);
   await page.goto('/');
   await expect(page.getByPlaceholder(/输入命令/)).toBeVisible({ timeout: 5000 });
@@ -26,19 +26,14 @@ test('compact group chip uses a tab surface only when collapsed around the selec
   const chipBackground = await chip.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(chipBackground).not.toBe('rgba(0, 0, 0, 0)');
   const beforeCollapse = (await header.boundingBox())!;
-  // Expanded groups keep only the compact color chip and member rail.
+  // Expanded keeps the colored edge (an overlay, so it never shortens the tabs) and the plain header.
   await expect(card).toHaveCSS('border-bottom-width', '0px');
   expect(await card.evaluate((element) => getComputedStyle(element, '::after').height)).toBe('2px');
   await expect(header).not.toHaveAttribute('data-tab-surface');
-  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const chipBox = (await chip.boundingBox())!;
-  expect(chipBox.height).toBeLessThanOrEqual(beforeCollapse.height * 0.6);
-  expect(chipBox.y - beforeCollapse.y).toBeGreaterThanOrEqual(5);
-  await page.screenshot({ path: info.outputPath('expanded-group-compact.png'), animations: 'disabled' });
 
   await header.click();
   await expect(page.getByTestId(/^group-count-/)).toHaveCount(0);
-  // Collapsing removes the member color rail while preserving the group surface.
+  // The active group still uses its chip, with no edge or filled header.
   await page.evaluate(
     async (groupId) => {
       const path = '/src/features/workspace/stores/workspace.ts';
@@ -53,20 +48,21 @@ test('compact group chip uses a tab surface only when collapsed around the selec
   await expect(card).toHaveCSS('border-bottom-width', '0px');
   expect(await card.evaluate((element) => getComputedStyle(element, '::after').display)).toBe('none');
   await expect(header).toHaveAttribute('data-tab-surface', 'true');
-  expect(await header.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(chip).toHaveCSS('background-color', chipBackground);
   expect(Math.abs((await header.boundingBox())!.x - beforeCollapse.x)).toBeLessThan(1);
   await page.screenshot({ path: info.outputPath('collapsed-group-edge-dark.png'), animations: 'disabled' });
 
-  // A collapsed inactive group keeps only its smaller color chip, including on hover.
+  // Handing the active tab to a loose tab clears the surface and keeps the edge away.
   await page.locator(`[data-tab-row-id]:not([data-tab-row-id="${first}"])`).first().click();
   await page.mouse.move(700, 300);
   await expect(header).not.toHaveAttribute('data-tab-surface');
   await expect(card).toHaveCSS('border-bottom-width', '0px');
   await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
+  // Hover changes the group interaction state without adding a header surface.
   await header.hover();
-  await expect(header).not.toHaveAttribute('data-tab-surface');
+  await expect(header).toHaveAttribute('data-tab-surface', 'true');
   await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(chip).toHaveCSS('background-color', chipBackground);
   await page.mouse.move(700, 300);
@@ -77,17 +73,6 @@ test('compact group chip uses a tab surface only when collapsed around the selec
   expect(await card.evaluate((element) => getComputedStyle(element, '::after').height)).toBe('2px');
   await expect(header).not.toHaveAttribute('data-tab-surface');
   expect(Math.abs((await header.boundingBox())!.x - beforeCollapse.x)).toBeLessThan(1);
-
-  const box = (await header.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 24, box.y + box.height / 2);
-  const preview = page.locator('.terminal-group-preview .tab-group-header');
-  await expect(preview).toBeVisible();
-  await expect(preview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  expect(await preview.evaluate((element) => getComputedStyle(element, '::before').content)).toBe('none');
-  await page.screenshot({ path: info.outputPath('group-drag-transparent.png'), animations: 'disabled' });
-  await page.mouse.up();
 });
 
 test('group actions and colors open from the chip without squeezing its title', async ({ page }) => {

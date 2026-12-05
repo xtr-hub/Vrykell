@@ -449,6 +449,7 @@ button.workspace-sidebar-toggle.icon-button:focus-visible {
   background: transparent;
 }
 .terminal-group-preview .terminal-group-chip {
+  border-radius: 5px;
   box-shadow: none;
 }
 .terminal-group-preview .tab-group-header {
@@ -508,43 +509,44 @@ button.workspace-sidebar-toggle.icon-button:focus-visible {
   pointer-events: none;
   z-index: 2;
 }
-/* Collapsed groups drop the member color rail. */
+/* Collapsed groups drop the colored edge and borrow the active-tab surface only when they
+   own the active tab, are hovered or are being dragged; expanded groups keep the edge. */
 .terminal-tab-group[data-group-collapsed='true']::after {
   display: none;
+}
+.terminal-tab-group[data-group-collapsed='true'] .tab-group-header[data-tab-surface='true']::before,
+.terminal-tab-group[data-group-collapsed='true'] .tab-group-header[data-tab-surface='true']::after {
+  content: none;
 }
 .terminal-tab-group > .tab-group-container {
   min-width: 0;
 }
 .terminal-tab-group .tab-group-header {
-  --folder-tab-join-depth: var(--workspace-tab-top-gap, 0px);
-  height: var(--workspace-tab-control-height, 34px);
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 0 4px;
+  padding: 0 6px;
   border-radius: var(--radius-inner) var(--radius-inner) 0 0;
   cursor: pointer;
   max-width: 190px;
   min-width: 28px;
 }
+.terminal-tab-group .tab-group-header[data-tab-surface],
 .terminal-tab-group .tab-group-header,
 .terminal-tab-group .tab-group-header:is(:hover, :focus-visible) {
   background: transparent;
 }
-.terminal-tab-group .tab-group-header[data-tab-surface='true'] {
-  background: var(--folder-tab-paint);
-}
 .terminal-group-chip {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
   white-space: nowrap;
-  font: var(--fs-caption)/1.2 var(--font-ui);
+  font: var(--fs-caption)/1.5 var(--font-ui);
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--terminal-group-color) 20%, var(--surface));
+  background: color-mix(in srgb, var(--terminal-group-color) 30%, var(--surface));
 }
 /* Dwell highlight: this collapsed group will accept the dragged tab when released. */
 .terminal-tab-group[data-drop-into='true'] .terminal-group-chip {
