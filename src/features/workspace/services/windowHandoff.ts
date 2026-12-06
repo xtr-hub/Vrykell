@@ -822,7 +822,7 @@ export function prepareWindowHandoff(value: unknown, placement?: DesktopPoint, d
       if (!accepted) reorder?.(false);
       transfer.finish(accepted);
       if (accepted && placement) (reorder ?? reorderReceivedTab(draggedId, placement, dragId, grabRatio))(true);
-      if (!accepted && dragId) {
+      if (!accepted) {
         const priorTab = previousTabs[scope];
         if (scope !== previousArea && priorTab && findTab(priorTab)) activateContainer(priorTab, false);
         const id = previousTabs[previousArea as WorkspaceContainer['scope']];

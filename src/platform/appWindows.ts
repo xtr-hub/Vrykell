@@ -496,6 +496,8 @@ export async function moveToExistingAppWindow(
       contents,
     };
     timeout = setTimeout(() => resolveReady(false), HANDOFF_TIMEOUT_MS);
+    if (!target.dragId) await window.setFocus();
+    diagnostic('workspace-window-offer-sent', { preview: !!target.dragId, targetLabel: target.label });
     await emitTo(target.label, offerEvent, offer);
     offered = true;
     const ready = await (withdrawn ? Promise.race([result, withdrawn]) : result);
@@ -526,7 +528,6 @@ export async function moveToExistingAppWindow(
     stopApplied?.();
     clearTimeout(appliedTimeout);
   }
-  if (!target.dragId) void window.setFocus().catch(() => {});
   return true;
 }
 
@@ -575,8 +576,9 @@ export async function listenForWorkspaceTabMoves(
         timer = setTimeout(() => settle(false), HANDOFF_TIMEOUT_MS + (dragId ? 30_000 : 0) + 5000);
         if (dragId) await emitTo(offer.source, handoffEvent(offer.token), 'listening');
         const grabRatio = typeof offer.grabRatio === 'number' && offer.grabRatio >= 0 && offer.grabRatio <= 1 ? offer.grabRatio : undefined;
+        diagnostic('workspace-window-offer-received', { preview: !!dragId });
         transaction = prepare(offer.contents, offer.placement, dragId, grabRatio);
-        if (dragId) transaction.present?.();
+        transaction.present?.();
         await Promise.race([
           transaction.ready,
           result.then(() => {
@@ -584,15 +586,18 @@ export async function listenForWorkspaceTabMoves(
           }),
         ]);
         prepared = true;
+        diagnostic('workspace-window-offer-ready', { preview: !!dragId });
         await emitTo(offer.source, handoffEvent(offer.token), true);
         accepted = await result;
-      } catch {
+      } catch (error) {
+        diagnostic('workspace-window-offer-failed', { preview: !!dragId, prepared, errorType: error instanceof Error ? error.name : typeof error });
         await emitTo(offer.source, handoffEvent(offer.token), false).catch(() => {});
       } finally {
         stop?.();
         clearTimeout(timer);
         try {
           transaction?.finish(accepted);
+          diagnostic('workspace-window-offer-settled', { preview: !!dragId, accepted });
         } finally {
           await emitTo(offer.source, appliedEvent(offer.token), null).catch(() => {});
         }

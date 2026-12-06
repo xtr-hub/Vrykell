@@ -199,6 +199,10 @@ export async function setupTauriMock(page: Page | BrowserContext, opts: TauriMoc
           value: data.event === 'tauri://destroyed' ? data.payload : undefined,
         });
         if (data.label === windowLabel) {
+          if (workspaceWindows && data.event === 'pty-moved' && Array.isArray(data.payload)) {
+            const epochs = data.payload.map((id) => Number(localStorage.getItem(`e2e-pty-epoch:${id}`) ?? 0));
+            inputEpoch = Math.max(inputEpoch, ...epochs);
+          }
           const reply =
             !workspaceWindows || !data.event.startsWith('workspace-handoff:')
               ? undefined
@@ -1130,6 +1134,9 @@ export async function setupTauriMock(page: Page | BrowserContext, opts: TauriMoc
               windowOps.push({ command: cmd, label: args.target as string, value: args.moves });
               if (!(args.moves as { inputEpoch: number }[]).every((move) => move.inputEpoch === inputEpoch)) {
                 throw new Error('The terminal changed during the move');
+              }
+              for (const move of args.moves as { id: string; inputEpoch: number }[]) {
+                localStorage.setItem(`e2e-pty-epoch:${move.id}`, String(move.inputEpoch));
               }
               sendTool({
                 event: 'pty-moved',

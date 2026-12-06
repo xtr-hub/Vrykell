@@ -132,20 +132,42 @@ it('keeps the handoff off the URL and shows the window after its contents are re
   expect(commit).toHaveBeenCalledOnce();
 });
 
-it('focuses the receiving window after its selection is applied', async () => {
+it('activates a released destination before requesting resources that must mount there', async () => {
   vi.stubGlobal('__TAURI_INTERNALS__', {});
   const { moveToExistingAppWindow } = await import('../appWindows');
   const commit = vi.fn();
   const move = moveToExistingAppWindow({ label: 'app-target' }, {}, commit);
   await vi.waitFor(() => expect(emitTo).toHaveBeenCalledWith('app-target', 'workspace-tab-offer', expect.anything()));
+  expect(focus).toHaveBeenCalledOnce();
+  expect(focus).toHaveBeenCalledBefore(emitTo);
   const [, , { token }] = emitTo.mock.calls[0]!;
   listen.mock.calls.find(([event]) => event === `workspace-handoff:${token}`)![1]({ payload: true });
   await vi.waitFor(() => expect(emitTo).toHaveBeenCalledWith('app-target', `workspace-tab-settled:${token}`, true));
   expect(commit).toHaveBeenCalledOnce();
-  expect(focus).not.toHaveBeenCalled();
+  expect(focus).toHaveBeenCalledOnce();
   listen.mock.calls.find(([event]) => event === `workspace-tab-applied:${token}`)![1]({ payload: null });
   await move;
   expect(focus).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])('mounts incoming resources before waiting for readiness with a drag preview: %s', async (preview) => {
+  const { listenForWorkspaceTabMoves } = await import('../appWindows');
+  let mounted!: () => void;
+  const ready = new Promise<void>((resolve) => { mounted = resolve; });
+  const present = vi.fn(() => mounted());
+  const finish = vi.fn();
+  await listenForWorkspaceTabMoves(() => ({ ready, present, finish }));
+  const token = crypto.randomUUID();
+  const receive = listen.mock.calls.find(([event]) => event === 'workspace-tab-offer')![1];
+  const transfer = receive({ payload: {
+    source: 'app-source', token, contents: {}, dragId: preview ? crypto.randomUUID() : undefined,
+  } });
+  await vi.waitFor(() => expect(present).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(emitTo).toHaveBeenCalledWith('app-source', `workspace-handoff:${token}`, true));
+  expect(finish).not.toHaveBeenCalled();
+  listen.mock.calls.find(([event]) => event === `workspace-tab-settled:${token}`)![1]({ payload: true });
+  await transfer;
+  expect(finish).toHaveBeenCalledWith(true);
 });
 
 it('shows staged contents during the gesture and commits the same window on release', async () => {

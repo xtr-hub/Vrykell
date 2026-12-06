@@ -50,7 +50,7 @@ import { useUiStore } from '../stores/ui';
 import { parseWorkbench } from '../model/workbench';
 import { captureContainerHistory, createWorkspaceHistoryWriter, persistContainerHistory } from '../services/workspaceHistory';
 import { currentWorkspaceResources, hasWorkspaceWindowContent } from '../services/workspaceResources';
-import { moveTabToNewWindow } from '../services/windowHandoff';
+import { moveTabToNewWindow, prepareWindowHandoff } from '../services/windowHandoff';
 import { t } from '@i18n';
 
 vi.mock('@platform/diagnostics', () => ({ invoke: vi.fn(async () => undefined), diagnostic: vi.fn() }));
@@ -162,6 +162,36 @@ it('restores the source start page after its final conversation group moves out'
   } finally {
     move.mockRestore();
     available.mockRestore();
+    stop();
+  }
+});
+
+it('restores the receiving selection after a rejected group move without a hover preview', () => {
+  useWorkbenchStore.setState({ snapshot: emptyWorkbench(), ready: true });
+  const stop = startWorkbenchRuntime();
+  terminal('previous-terminal');
+  synchronizeWorkbench();
+  activateContainer('previous-terminal');
+  const incomingFile = { path: 'Incoming.txt', draftId: 'incoming-draft' };
+  const incoming = prepareWindowHandoff({
+    version: 1,
+    group: { id: 'incoming-group', scope: 'code', title: 'Incoming', collapsed: false },
+    tabs: [{
+      version: 1, id: 'incoming-tab', scope: 'code', title: 'Incoming', focused: 'incoming-pane',
+      layout: { type: 'pane', id: 'incoming-pane', resourceId: `file:${editorFileKey(incomingFile)}` },
+      documents: [{ file: incomingFile, kind: 'text', text: '', value: 'Draft', revision: 'new', error: '' }],
+    }],
+  });
+  try {
+    incoming.present?.();
+    expect(useWorkspaceNavigation.getState().area).toBe('code');
+    expect(useWorkbenchStore.getState().snapshot.selected.code).toBe('incoming-tab');
+    incoming.finish(false);
+    expect(useWorkspaceNavigation.getState().area).toBe('terminal');
+    expect(useWorkbenchStore.getState().snapshot.selected.terminal).toBe('previous-terminal');
+    expect(useWorkbenchStore.getState().snapshot.groups).toEqual([]);
+    expect(useWorkbenchStore.getState().snapshot.tabs.some((tab) => tab.id === 'incoming-tab')).toBe(false);
+  } finally {
     stop();
   }
 });
